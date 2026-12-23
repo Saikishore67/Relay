@@ -29,6 +29,11 @@ public class Client {
 
                 byte[] messageBytes = message.getBytes(StandardCharsets.UTF_8);
 
+                if (messageBytes.length <= 0 || messageBytes.length > MAX_MESSAGE_SIZE) {
+                    System.out.println("Error: Messages are not permitted.");
+                    continue;
+                }
+
                 if (message.equals("exit")) {
                     break;
                 }
