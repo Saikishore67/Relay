@@ -3,25 +3,40 @@ package com.mk;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 
 public class Server {
     static final int MAX_MESSAGE_SIZE = 1024;
+    static final int MAX_CLIENTS = 3;
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, InterruptedException {
         ServerSocket serverSocket = new ServerSocket(9090);
+        ExecutorService pool = Executors.newFixedThreadPool(MAX_CLIENTS);
+        Semaphore slots = new Semaphore(MAX_CLIENTS);
         System.out.println("Echo server started\nListening on port 9090.....");
 
         while (true) {
-            Socket clientSocket = serverSocket.accept();
+            slots.acquire();
+            Socket clientSocket;
+            try {
+                clientSocket = serverSocket.accept();
+            } catch (IOException e) {
+                slots.release();
+                throw e;
+            }
             System.out.println("Client Connected!!");
 
-            new Thread(() -> {
+            pool.submit(() -> {
                 try {
                     handleClient(clientSocket);
                 } catch (IOException e) {
                     System.err.println("I/O Error: " + e.getMessage());
+                } finally {
+                    slots.release();
                 }
-            }).start();
+            });
         }
     }
 
