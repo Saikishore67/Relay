@@ -35,6 +35,7 @@ public class Server {
                     System.err.println("I/O Error: " + e.getMessage());
                 } finally {
                     slots.release();
+                    System.out.println("Slots available: " + slots.availablePermits());
                 }
             });
         }
