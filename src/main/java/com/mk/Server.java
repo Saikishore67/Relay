@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit;
 
 public class Server {
     static final int MAX_MESSAGE_SIZE = 1024;
-    static final int MAX_CLIENTS = 3;
-    static final int MAX_WAITING = 100;
+    static final int MAX_CLIENTS = 1;
+    static final int MAX_WAITING = 1;
     static final int CLIENT_TIMEOUT_MS = 60_000;
 
     public static void main(String[] args) throws IOException {
@@ -27,7 +27,12 @@ public class Server {
 
         while (true) {
             Socket clientSocket = serverSocket.accept();
-            System.out.println("Client Connected!!");
+
+            if (pool.getPoolSize() >= MAX_CLIENTS && pool.getQueue().remainingCapacity() == 0) {
+                rejectClient(clientSocket);
+                continue;
+            }
+
             clientSocket.setSoTimeout(CLIENT_TIMEOUT_MS);
 
             try {
@@ -38,10 +43,25 @@ public class Server {
                         System.err.println("I/O Error: " + e.getMessage());
                     }
                 });
+                System.out.println("Client Connected!!");
             } catch (RejectedExecutionException e) {
-                System.err.println("Waiting queue full. Closing connection.");
-                clientSocket.close();
+                rejectClient(clientSocket);
             }
+        }
+    }
+
+    private static void rejectClient(Socket clientSocket) throws IOException {
+        String message = "Waiting queue is full connection closing";
+        byte[] messageBytes = message.getBytes(StandardCharsets.UTF_8);
+
+        try {
+            DataOutputStream out = new DataOutputStream(clientSocket.getOutputStream());
+            out.writeInt(messageBytes.length);
+            out.write(messageBytes);
+            out.flush();
+        } finally {
+            System.err.println("Waiting queue full. Closing connection.");
+            clientSocket.close();
         }
     }
 
